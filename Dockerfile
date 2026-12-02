@@ -8,6 +8,9 @@ FROM quay.io/jupyter/scipy-notebook:2026-10-28
 # persistent-storage volume mount that shadows the home directory at runtime.
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
 
+# Stable Chromium location used by Plotly Kaleido.
+ENV BROWSER_PATH=/opt/ms-playwright/kaleido-chromium
+
 # Switch to root user
 USER root
 
@@ -41,9 +44,13 @@ COPY overrides.json /opt/conda/share/jupyter/lab/settings/overrides.json
 # Chromium is placed at PLAYWRIGHT_BROWSERS_PATH outside /home/jovyan so it
 # survives the JupyterHub persistent-storage volume mount at runtime.
 USER root
+
 RUN playwright install-deps chromium && \
     mkdir -p ${PLAYWRIGHT_BROWSERS_PATH} && \
     playwright install chromium && \
+    CHROMIUM_EXECUTABLE="$(python -c 'from playwright.sync_api import sync_playwright; p = sync_playwright().start(); print(p.chromium.executable_path); p.stop()')" && \
+    test -x "${CHROMIUM_EXECUTABLE}" && \
+    ln -sfn "${CHROMIUM_EXECUTABLE}" "${BROWSER_PATH}" && \
     chmod -R a+rX ${PLAYWRIGHT_BROWSERS_PATH}
 
 # Copy image-tests to /home/jovyan (local docker testing) and /srv/repo
